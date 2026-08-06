@@ -1,0 +1,10 @@
+[package]
+name = "mcpaudit-rules"
+version.workspace = true
+edition.workspace = true
+authors.workspace = true
+
+[dependencies]
+mcpaudit-core = { path = "../mcpaudit-core" }
+toml.workspace = true
+anyhow.workspace = true
