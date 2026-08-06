@@ -1,0 +1,16 @@
+[package]
+name = "mcpaudit-cli"
+version.workspace = true
+edition.workspace = true
+authors.workspace = true
+
+[[bin]]
+name = "mcpaudit"
+path = "src/main.rs"
+
+[dependencies]
+mcpaudit-core = { path = "../mcpaudit-core" }
+mcpaudit-rules = { path = "../mcpaudit-rules" }
+clap.workspace = true
+serde_json.workspace = true
+anyhow.workspace = true
