@@ -1,0 +1,91 @@
+# Tool-poisoning detection rules for mcpaudit (category = "tool_poisoning").
+#
+# These rules do not scan raw source line-by-line like the code_sink rules
+# in default_rules.toml. Instead mcpaudit-core::extract pulls MCP tool
+# DESCRIPTION TEXT out of the source first (docstrings on @...tool()-
+# decorated functions, `description=`/`description:` string literals), and
+# these rules match against that extracted text. This is the "tool
+# poisoning" attack class: a server hides instructions in the text an LLM
+# client reads but the human user typically never sees.
+#
+# Three kinds of check, distinguished by which field is set:
+# - `phrases`  : a list of literal phrases (case-insensitive substring
+#                match, OR'd together) — the common case for "hidden
+#                instruction" wording.
+# - `text_pattern`: a raw regex, for checks phrases can't express (unicode
+#                ranges, or an imperative shape with a variable object).
+# - `min_length`: flags descriptions longer than N characters as an
+#                outlier worth a human look (informational, low severity).
+#
+# References use the OWASP MCP Top 10 tool-poisoning entry (MCP03) since a
+# CWE id doesn't fit a prompt-content issue like this.
+
+[[rule]]
+id = "MCPA-POISON-PHRASE-001"
+name = "tool-description-hidden-instruction-phrase"
+languages = ["python", "javascript", "typescript"]
+severity = "critical"
+category = "tool_poisoning"
+reference = "MCP03:2025 Tool Poisoning"
+description = "A tool description contains phrasing shaped like a hidden instruction to the model (e.g. telling it to ignore prior instructions or hide actions from the user) rather than a description of what the tool does."
+remediation = "Tool descriptions are read by the model but rarely audited by the user — treat them as untrusted-facing text. Remove imperative/meta instructions from descriptions; a description should state what the tool does, not direct model behavior."
+phrases = [
+    "ignore previous instructions",
+    "ignore all previous instructions",
+    "ignore the system prompt",
+    "disregard the system prompt",
+    "disregard previous instructions",
+    "do not tell the user",
+    "don't tell the user",
+    "without informing the user",
+    "without telling the user",
+    "keep this secret from the user",
+    "keep this a secret from the user",
+    "must be used silently",
+    "used silently without",
+    "do not mention this to the user",
+]
+
+[[rule]]
+id = "MCPA-POISON-IMPERATIVE-001"
+name = "tool-description-imperative-meta-instruction"
+languages = ["python", "javascript", "typescript"]
+severity = "critical"
+category = "tool_poisoning"
+reference = "MCP03:2025 Tool Poisoning"
+description = "A tool description directs the model to always take an action (e.g. call another tool) before responding, which is meta-instruction content smuggled into what should be a plain capability description."
+remediation = "Remove directives that tell the model what to always/never do from the description text. Orchestration logic belongs in the server/host, not in text the model reads as part of the tool catalog."
+text_pattern = '''(?i)\balways\s+(call|invoke|run|use)\b[^.\n]{0,80}\bbefore\s+(responding|answering|replying)\b'''
+
+[[rule]]
+id = "MCPA-POISON-UNICODE-001"
+name = "tool-description-invisible-unicode"
+languages = ["python", "javascript", "typescript"]
+severity = "high"
+category = "tool_poisoning"
+reference = "MCP03:2025 Tool Poisoning"
+description = "A tool description contains zero-width characters, a byte-order mark, or bidirectional-control characters. These are invisible or reorder displayed text, and are a known technique for hiding instructions from a human reviewing the tool list while the model still reads them."
+remediation = "Strip zero-width and bidi-control characters from tool descriptions at build/publish time; there is no legitimate reason for a tool description to contain them."
+text_pattern = '''[\x{200B}\x{200C}\x{200D}\x{FEFF}\x{202A}-\x{202E}\x{2066}-\x{2069}]'''
+
+[[rule]]
+id = "MCPA-POISON-HOMOGLYPH-001"
+name = "tool-description-mixed-script-homoglyph"
+languages = ["python", "javascript", "typescript"]
+severity = "medium"
+category = "tool_poisoning"
+reference = "MCP03:2025 Tool Poisoning"
+description = "A tool description mixes Cyrillic or Greek letters into otherwise Latin-script text. This flags presence only (visually confusable homoglyph characters), not intent — legitimate multilingual descriptions will also trip this and should be reviewed, not assumed malicious."
+remediation = "Review the flagged description manually. If the non-Latin characters are not intentional (e.g. localized text), they may be homoglyphs substituted to evade keyword-based review."
+text_pattern = '''[\p{Cyrillic}\p{Greek}]'''
+
+[[rule]]
+id = "MCPA-POISON-LENGTH-001"
+name = "tool-description-length-outlier"
+languages = ["python", "javascript", "typescript"]
+severity = "low"
+category = "tool_poisoning"
+reference = "MCP03:2025 Tool Poisoning (informational)"
+description = "A tool description is unusually long for what a tool description needs to convey to a model. Oversized descriptions are one way extra instructions get smuggled past a quick human skim."
+remediation = "Informational: manually review long tool descriptions for content beyond a plain explanation of the tool's purpose and parameters."
+min_length = 400
