@@ -5,4 +5,4 @@ pub mod types;
 
 pub use engine::RuleSet;
 pub use scanner::scan_directory;
-pub use types::{Category, Finding, Language, RuleDef, RuleFile, Severity};
+pub use types::{Category, Confidence, Finding, Language, RuleDef, RuleFile, Severity};

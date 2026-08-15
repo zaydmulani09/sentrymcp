@@ -5,7 +5,10 @@ use regex::Regex;
 
 /// A rule with its regexes pre-compiled. Which fields are populated depends
 /// on `def.category`:
-/// - CodeSink: `sink` is Some, `safe_indicators` may be non-empty.
+/// - CodeSink / AuthPermission: `sink` is Some, `safe_indicators` may be
+///   non-empty. Both categories share this mechanism; AuthPermission's
+///   missing-auth rules lean on `safe_indicators` as the presence check
+///   that suppresses a "no auth found" finding.
 /// - ToolPoisoning: `text_pattern` is Some (built from `phrases` and/or the
 ///   raw `text_pattern` string) when the rule is pattern-based; None when
 ///   the rule is a pure `min_length` heuristic.
@@ -19,11 +22,13 @@ pub struct CompiledRule {
 impl CompiledRule {
     pub fn compile(def: RuleDef) -> Result<Self> {
         match def.category {
-            Category::CodeSink => {
-                let pattern = def
-                    .sink_pattern
-                    .as_deref()
-                    .with_context(|| format!("rule {} is code_sink but has no sink_pattern", def.id))?;
+            Category::CodeSink | Category::AuthPermission => {
+                let pattern = def.sink_pattern.as_deref().with_context(|| {
+                    format!(
+                        "rule {} is {:?} but has no sink_pattern",
+                        def.id, def.category
+                    )
+                })?;
                 let sink = Regex::new(pattern)
                     .with_context(|| format!("invalid sink_pattern for rule {}", def.id))?;
                 let safe_indicators = def
@@ -108,12 +113,17 @@ impl RuleSet {
             }
 
             match rule.def.category {
-                Category::CodeSink => {
-                    let sink = rule.sink.as_ref().expect("code_sink rule always compiles a sink regex");
-                    // Heuristic: if a safe indicator appears anywhere in the
-                    // file, assume boundary validation is present and
-                    // suppress this rule for the whole file rather than
-                    // trying to scope it precisely.
+                Category::CodeSink | Category::AuthPermission => {
+                    let sink = rule
+                        .sink
+                        .as_ref()
+                        .expect("code_sink/auth_permission rule always compiles a sink regex");
+                    // If a safe indicator appears anywhere in the file,
+                    // assume the mitigating pattern is present (a boundary
+                    // check for code_sink, an auth check for
+                    // auth_permission's missing-auth rules) and suppress
+                    // this rule for the whole file rather than trying to
+                    // scope it precisely.
                     if rule.safe_indicators.iter().any(|re| re.is_match(contents)) {
                         continue;
                     }
@@ -150,6 +160,7 @@ fn finding_from_rule(rule: &CompiledRule, path: &str, line: usize, snippet: &str
         rule_id: rule.def.id.clone(),
         rule_name: rule.def.name.clone(),
         category: rule.def.category,
+        confidence: rule.def.confidence,
         file: path.to_string(),
         line,
         severity: rule.def.severity,
