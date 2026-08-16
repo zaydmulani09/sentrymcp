@@ -1,0 +1,116 @@
+# Auth/permission detection rules for mcpaudit (category = "auth_permission").
+#
+# Mechanically these rules reuse the same sink_pattern + safe_indicators
+# matching as code_sink (see engine.rs): a per-line sink_pattern match is a
+# candidate finding, suppressed file-wide if any safe_indicators regex
+# matches anywhere in the file. What differs is intent and reliability:
+#
+# - The "missing auth" rules use safe_indicators as the actual detection
+#   signal, not just a suppressor: sink_pattern finds an HTTP/SSE transport
+#   declaration, and the finding fires unless *some* auth-shaped pattern
+#   (safe_indicators) appears anywhere in the file. This is inherently an
+#   absence-of-pattern heuristic — the file could authenticate in a way
+#   these patterns don't recognize — so these rules set
+#   confidence = "heuristic".
+# - The static-credential and log-leak rules are ordinary presence-based
+#   sink matches (confidence defaults to "confirmed").
+# - The overprivileged-scope rule is explicitly fuzzy per its own logic
+#   (broad path/host wildcards aren't inherently wrong), so it stays both
+#   low severity and heuristic confidence — informational only.
+#
+# References cite the MCP CVE/security research finding that roughly
+# 38-40% of scanned MCP servers exposed no authentication, since there is
+# no CWE that captures "this category of server tends to skip auth".
+
+[[rule]]
+id = "MCPA-AUTH-NOAUTH-PY-001"
+name = "python-http-sse-transport-no-auth-pattern"
+languages = ["python"]
+severity = "high"
+category = "auth_permission"
+confidence = "heuristic"
+reference = "MCP-AUTH: ~38-40% of scanned MCP servers expose no authentication"
+description = "This server exposes an HTTP/SSE transport (not stdio) but no recognizable auth pattern (Authorization header, bearer token check, auth middleware/decorator) appears anywhere in the file."
+remediation = "Require and verify a bearer token or API key on every request for network-facing transports. stdio-only servers inherit OS-level process isolation and are not flagged by this rule."
+sink_pattern = '''(?i)(mcp\.run\(\s*transport\s*=\s*["'](sse|streamable-http|http)["']|SseServerTransport\(|uvicorn\.run\()'''
+safe_indicators = [
+    "Authorization",
+    "Bearer\\s",
+    "verify_token\\(",
+    "check_auth\\(",
+    "require_auth",
+    "@requires_auth",
+    "authenticate\\(",
+    "X-API-Key",
+]
+
+[[rule]]
+id = "MCPA-AUTH-NOAUTH-JS-001"
+name = "js-http-sse-transport-no-auth-pattern"
+languages = ["javascript", "typescript"]
+severity = "high"
+category = "auth_permission"
+confidence = "heuristic"
+reference = "MCP-AUTH: ~38-40% of scanned MCP servers expose no authentication"
+description = "This server exposes an HTTP/SSE transport (not stdio) but no recognizable auth pattern (Authorization header, bearer token check, auth middleware) appears anywhere in the file."
+remediation = "Require and verify a bearer token or API key on every request for network-facing transports. stdio-only servers inherit OS-level process isolation and are not flagged by this rule."
+sink_pattern = '''(new SSEServerTransport\(|app\.listen\(|createServer\()'''
+safe_indicators = [
+    "Authorization",
+    "Bearer\\s",
+    "verifyToken\\(",
+    "checkAuth\\(",
+    "requireAuth",
+    "authenticate\\(",
+    "X-API-Key",
+]
+
+[[rule]]
+id = "MCPA-AUTH-STATIC-CRED-001"
+name = "hardcoded-credential-literal"
+languages = ["python", "javascript", "typescript"]
+severity = "critical"
+category = "auth_permission"
+reference = "MCP-AUTH: hardcoded credential"
+description = "A variable or object field named like a credential (api_key, secret, token, password, access_key) is assigned a string literal directly, rather than read from an environment variable or secret store."
+remediation = "Read credentials from environment variables or a secret manager at startup; never commit literal key/token/password values to source."
+sink_pattern = '''(?i)\b(api[_-]?key|secret|token|password|access[_-]?key)\b\s*(:\s*\w+\s*)?[:=]\s*["'][^"'\s]{8,}["']'''
+# No safe_indicators here deliberately: env-var reads are already excluded
+# by construction (the sink_pattern requires a quoted literal directly
+# after the operator), and a file-wide "os.environ appears somewhere"
+# suppressor would hide a real hardcoded credential sitting next to
+# legitimate env-var reads elsewhere in the same file.
+
+[[rule]]
+id = "MCPA-AUTH-LOGLEAK-PY-001"
+name = "python-credential-in-log-statement"
+languages = ["python"]
+severity = "high"
+category = "auth_permission"
+reference = "MCP-AUTH: credential exposure via logging"
+description = "An environment-variable read (os.environ) is passed directly into a print()/logging call, which will write the credential value into logs or console output."
+remediation = "Never log secret values, even partially reconstructed ones. Log that a credential was loaded/missing, not its value; redact before logging if a value must be referenced."
+sink_pattern = '''(print|log\w*\.\w+|logger\.\w+)\([^)]*\bos\.environ\b'''
+
+[[rule]]
+id = "MCPA-AUTH-LOGLEAK-JS-001"
+name = "js-credential-in-log-statement"
+languages = ["javascript", "typescript"]
+severity = "high"
+category = "auth_permission"
+reference = "MCP-AUTH: credential exposure via logging"
+description = "An environment-variable read (process.env) is passed directly into a console.log/error/warn call, which will write the credential value into logs or console output."
+remediation = "Never log secret values, even partially reconstructed ones. Log that a credential was loaded/missing, not its value; redact before logging if a value must be referenced."
+sink_pattern = '''console\.(log|error|warn|info)\([^)]*\bprocess\.env\b'''
+
+[[rule]]
+id = "MCPA-AUTH-OVERPRIV-001"
+name = "overprivileged-scope-declaration"
+languages = ["python", "javascript", "typescript"]
+severity = "low"
+category = "auth_permission"
+confidence = "heuristic"
+reference = "MCP-AUTH: overprivileged scope (informational)"
+description = "A filesystem root, scope, or allowed-hosts/origins setting is declared as unrestricted ('/' or '*'/'**') where a narrower value is the more obvious fit for a tool server."
+remediation = "Informational: review whether this scope needs to be this broad. A tool that only needs a project directory or a specific API host shouldn't default to filesystem root or a wildcard host/origin."
+sink_pattern = '''(?i)\b(root_path|root_dir|allowed_root|base_path|scope|allowed[_-]?hosts|allowed[_-]?origins?|allowed[_-]?paths?|root)\b\s*[:=]\s*(\[)?\s*["'](/|\*+)["']'''

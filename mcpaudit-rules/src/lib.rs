@@ -3,6 +3,7 @@ use mcpaudit_core::{RuleDef, RuleFile, RuleSet};
 
 const DEFAULT_RULES_TOML: &str = include_str!("../rules/default_rules.toml");
 const TOOL_POISONING_RULES_TOML: &str = include_str!("../rules/tool_poisoning_rules.toml");
+const AUTH_PERMISSION_RULES_TOML: &str = include_str!("../rules/auth_permission_rules.toml");
 
 /// Parse a TOML rule document into rule definitions.
 pub fn parse_rules(toml_src: &str) -> Result<Vec<RuleDef>> {
@@ -11,10 +12,12 @@ pub fn parse_rules(toml_src: &str) -> Result<Vec<RuleDef>> {
 }
 
 /// Build the compiled default ruleset shipped with mcpaudit: the P1
-/// code_sink rules plus the P2 tool_poisoning rules.
+/// code_sink rules, the P2 tool_poisoning rules, and the P3
+/// auth_permission rules.
 pub fn default_ruleset() -> Result<RuleSet> {
     let mut defs = parse_rules(DEFAULT_RULES_TOML)?;
     defs.extend(parse_rules(TOOL_POISONING_RULES_TOML)?);
+    defs.extend(parse_rules(AUTH_PERMISSION_RULES_TOML)?);
     RuleSet::compile(defs)
 }
 
@@ -30,12 +33,16 @@ mod tests {
     }
 
     #[test]
-    fn includes_both_categories() {
+    fn includes_all_categories() {
         let defs_code = parse_rules(DEFAULT_RULES_TOML).unwrap();
         let defs_poison = parse_rules(TOOL_POISONING_RULES_TOML).unwrap();
+        let defs_auth = parse_rules(AUTH_PERMISSION_RULES_TOML).unwrap();
         assert!(defs_code.iter().all(|d| matches!(d.category, Category::CodeSink)));
         assert!(defs_poison
             .iter()
             .all(|d| matches!(d.category, Category::ToolPoisoning)));
+        assert!(defs_auth
+            .iter()
+            .all(|d| matches!(d.category, Category::AuthPermission)));
     }
 }
