@@ -20,6 +20,21 @@ enum Command {
         #[arg(long)]
         json: bool,
     },
+    /// Run a stdio MCP proxy in front of a target server, watching live
+    /// traffic for tool-description rug pulls and unexpected outbound
+    /// connections. Usage: mcpaudit proxy -- <target command> [args...]
+    Proxy {
+        /// Where to write the JSON-lines event log. Defaults to
+        /// mcpaudit-proxy-<pid>.jsonl in the current directory.
+        #[arg(long)]
+        log: Option<PathBuf>,
+        /// Disable the best-effort outbound-connection watcher.
+        #[arg(long)]
+        no_watch_network: bool,
+        /// The target MCP server command, e.g. `node server.js`.
+        #[arg(required = true, num_args = 1.., last = true)]
+        target: Vec<String>,
+    },
 }
 
 fn main() -> Result<()> {
@@ -38,6 +53,38 @@ fn main() -> Result<()> {
             } else {
                 print_human(&findings, &path);
             }
+        }
+        Command::Proxy {
+            log,
+            no_watch_network,
+            target,
+        } => {
+            let log_path = log.unwrap_or_else(|| {
+                PathBuf::from(format!("mcpaudit-proxy-{}.jsonl", std::process::id()))
+            });
+            eprintln!(
+                "mcpaudit proxy: target = {:?}, log = {}",
+                target,
+                log_path.display()
+            );
+            let config = mcpaudit_proxy::ProxyConfig {
+                target_cmd: target,
+                log_path: Some(log_path.clone()),
+                watch_network: !no_watch_network,
+            };
+            let summary =
+                mcpaudit_proxy::run_proxy(config, std::io::stdin(), std::io::stdout())?;
+
+            eprintln!("\nmcpaudit proxy session summary:");
+            eprintln!(
+                "  {} tool definition(s) changed since first seen",
+                summary.tool_changes
+            );
+            eprintln!(
+                "  {} unexpected outbound connection(s) observed",
+                summary.network_connections
+            );
+            eprintln!("  event log: {}", log_path.display());
         }
     }
 
