@@ -4,6 +4,7 @@ members = [
     "mcpaudit-core",
     "mcpaudit-rules",
     "mcpaudit-cli",
+    "mcpaudit-proxy",
 ]
 
 [workspace.package]
