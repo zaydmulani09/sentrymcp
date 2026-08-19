@@ -160,6 +160,7 @@ dependencies = [
  "anyhow",
  "clap",
  "mcpaudit-core",
+ "mcpaudit-proxy",
  "mcpaudit-rules",
  "serde_json",
 ]
@@ -173,6 +174,15 @@ dependencies = [
  "serde",
  "serde_json",
  "walkdir",
+]
+
+[[package]]
+name = "mcpaudit-proxy"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "serde",
+ "serde_json",
 ]
 
 [[package]]
