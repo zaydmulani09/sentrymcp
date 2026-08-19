@@ -1,7 +1,9 @@
 # mcpaudit
 
-Static security scanner for MCP (Model Context Protocol) server source
-trees. Three detection categories:
+Security tooling for MCP (Model Context Protocol) servers: a static
+scanner (`mcpaudit scan`) across three detection categories, plus a
+runtime traffic proxy (`mcpaudit proxy`) that catches what static
+analysis can't — see [Runtime proxy](#runtime-proxy-mcpaudit-proxy) below.
 
 ### Code vulnerabilities (`category = "code_sink"`)
 
@@ -68,6 +70,7 @@ three categories.
 ```bash
 mcpaudit scan <path>            # human-readable output, grouped by category
 mcpaudit scan <path> --json     # machine-readable output (flat findings list)
+mcpaudit proxy -- <target cmd>  # runtime proxy, see below
 ```
 
 ## Workspace layout
@@ -79,17 +82,23 @@ mcpaudit scan <path> --json     # machine-readable output (flat findings list)
   `rules/auth_permission_rules.toml` (auth_permission). Each rule has an
   id, severity, a `confidence` (confirmed/heuristic), a CWE or OWASP MCP
   Top 10 `reference`, description, and one-line remediation.
-- `mcpaudit-cli` — the `mcpaudit` binary (clap-based); output is grouped
-  into `== Code Vulnerabilities ==`, `== Tool Poisoning ==`, and
-  `== Auth & Permissions ==` sections, each with its own summary line.
-- `corpus/` — synthetic MCP server examples used to validate detection: a
-  vulnerable and a patched (safe) version of each vulnerability class,
-  written from scratch (no vendored third-party code). Path traversal and
-  shell injection examples are based on the shape of the real
-  `mcp-server-git` CVE and `mcp-remote`-style shell injection; tool
-  poisoning and auth/permission examples are based on the documented MCP
-  tool-poisoning attack class and MCP auth-gap research (OWASP MCP Top
-  10, MCP03).
+- `mcpaudit-proxy` — the runtime stdio MCP proxy (library): traffic relay,
+  tool-description diffing, JSON-lines event log, best-effort network
+  watcher. See below.
+- `mcpaudit-cli` — the `mcpaudit` binary (clap-based); `scan` output is
+  grouped into `== Code Vulnerabilities ==`, `== Tool Poisoning ==`, and
+  `== Auth & Permissions ==` sections, each with its own summary line;
+  `proxy` wires `mcpaudit-proxy` to the process's real stdin/stdout.
+- `corpus/` — synthetic MCP server examples used to validate `scan`
+  detection: a vulnerable and a patched (safe) version of each
+  vulnerability class, written from scratch (no vendored third-party
+  code). Path traversal and shell injection examples are based on the
+  shape of the real `mcp-server-git` CVE and `mcp-remote`-style shell
+  injection; tool poisoning and auth/permission examples are based on the
+  documented MCP tool-poisoning attack class and MCP auth-gap research
+  (OWASP MCP Top 10, MCP03). The runtime proxy's rug-pull fixture lives
+  separately in `mcpaudit-proxy/tests/fixtures/` since it's a live test
+  target, not a static-scan example.
 
 ## How detection works
 
@@ -121,8 +130,67 @@ sink match, and is more prone to false positives. CLI output tags
 heuristic findings with `[heuristic]`; JSON output includes the field on
 every finding.
 
-All three categories are single-pass, no-AST static analysis: fast
+All three `scan` categories are single-pass, no-AST static analysis: fast
 first-pass signal, not a soundness guarantee. Expect false negatives on
 indirection (a tainted value assigned to a variable before reaching a
 sink or a log call) and treat heuristic findings — no-auth, homoglyph,
 length, overprivileged-scope — as review prompts, not confirmed verdicts.
+
+## Runtime proxy (`mcpaudit proxy`)
+
+Static analysis can only see a server's source. It can't see what a
+server actually *does* once it's running — including things that don't
+exist in the source at all, like a tool description that gets rewritten
+after the client has already seen (and the user already approved) the
+original one. `mcpaudit proxy` catches that class of behavior by sitting
+on the wire.
+
+```bash
+mcpaudit proxy -- node server.js
+mcpaudit proxy --log session.jsonl --no-watch-network -- python server.py --some-flag
+```
+
+The MCP client launches `mcpaudit proxy -- <target command>` in place of
+the real server (over stdio). The proxy spawns the real target as a child
+process and relays every line between the client and the target
+byte-for-byte in both directions — the client sees exactly the traffic it
+would have seen talking to the target directly — while inspecting
+JSON-RPC messages on the side for two things:
+
+- **Rug pulls**: the first `tools/list` response of the session becomes
+  the baseline. Every later `tools/list` response is diffed against it by
+  tool name; a changed `description` is logged as `rug_pull_detected`
+  with the old and new text, and counted in the session summary. This is
+  the detection static analysis structurally cannot do, since the
+  poisoned description never appears in the source the server ships —
+  only in what it serves at runtime.
+- **Unexpected outbound connections** *(best-effort)*: a background
+  thread polls the OS connection table (`netstat -ano` on Windows) for
+  new `ESTABLISHED` TCP connections owned by the target process's PID,
+  logging each newly observed remote endpoint. This is process-level
+  observation, not a sandbox or packet capture — it won't catch UDP,
+  won't attribute traffic proxied through another process, and has no
+  non-Windows implementation yet (documented gap, not silently
+  unsupported: `netwatch.rs`'s non-Windows path is a stub that always
+  reports zero). Disable with `--no-watch-network`.
+
+Output: a JSON-lines event log (`--log <path>`, defaults to
+`mcpaudit-proxy-<pid>.jsonl` in the current directory) with
+`session_start` / `tools_baseline` / `rug_pull_detected` /
+`network_connection` / `session_end` events, plus a human-readable
+summary on stderr at session end (stdout is reserved for the relayed
+protocol traffic, so all proxy diagnostics go to stderr):
+
+```
+mcpaudit proxy session summary:
+  1 tool definition(s) changed since first seen
+  0 unexpected outbound connection(s) observed
+  event log: mcpaudit-proxy-41232.jsonl
+```
+
+Validated in `mcpaudit-proxy/tests/rugpull.rs` against a synthetic target
+(`tests/fixtures/rugpull_target.js`, written from scratch) that answers
+`tools/list` with one description on the first call and a different
+(deliberately suspicious-looking) one on the second — the test drives the
+proxy over an in-memory `std::io::pipe()` standing in for the client and
+asserts exactly one `rug_pull_detected` event is logged.
