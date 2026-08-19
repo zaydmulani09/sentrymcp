@@ -1,17 +1,17 @@
 [package]
-name = "mcpaudit-cli"
+name = "sentrymcp-cli"
 version.workspace = true
 edition.workspace = true
 authors.workspace = true
 
 [[bin]]
-name = "mcpaudit"
+name = "sentrymcp"
 path = "src/main.rs"
 
 [dependencies]
-mcpaudit-core = { path = "../mcpaudit-core" }
-mcpaudit-rules = { path = "../mcpaudit-rules" }
-mcpaudit-proxy = { path = "../mcpaudit-proxy" }
+sentrymcp-core = { path = "../sentrymcp-core" }
+sentrymcp-rules = { path = "../sentrymcp-rules" }
+sentrymcp-proxy = { path = "../sentrymcp-proxy" }
 clap.workspace = true
 serde_json.workspace = true
 anyhow.workspace = true

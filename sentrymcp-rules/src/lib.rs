@@ -1,5 +1,5 @@
 use anyhow::{Context, Result};
-use mcpaudit_core::{RuleDef, RuleFile, RuleSet};
+use sentrymcp_core::{RuleDef, RuleFile, RuleSet};
 
 const DEFAULT_RULES_TOML: &str = include_str!("../rules/default_rules.toml");
 const TOOL_POISONING_RULES_TOML: &str = include_str!("../rules/tool_poisoning_rules.toml");
@@ -11,7 +11,7 @@ pub fn parse_rules(toml_src: &str) -> Result<Vec<RuleDef>> {
     Ok(file.rules)
 }
 
-/// Build the compiled default ruleset shipped with mcpaudit: the P1
+/// Build the compiled default ruleset shipped with sentrymcp: the P1
 /// code_sink rules, the P2 tool_poisoning rules, and the P3
 /// auth_permission rules.
 pub fn default_ruleset() -> Result<RuleSet> {
@@ -24,7 +24,7 @@ pub fn default_ruleset() -> Result<RuleSet> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use mcpaudit_core::Category;
+    use sentrymcp_core::Category;
 
     #[test]
     fn default_rules_parse_and_compile() {

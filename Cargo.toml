@@ -1,10 +1,10 @@
 [workspace]
 resolver = "2"
 members = [
-    "mcpaudit-core",
-    "mcpaudit-rules",
-    "mcpaudit-cli",
-    "mcpaudit-proxy",
+    "sentrymcp-core",
+    "sentrymcp-rules",
+    "sentrymcp-cli",
+    "sentrymcp-proxy",
 ]
 
 [workspace.package]

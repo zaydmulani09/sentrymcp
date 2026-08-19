@@ -1,7 +1,7 @@
-# Tool-poisoning detection rules for mcpaudit (category = "tool_poisoning").
+# Tool-poisoning detection rules for sentrymcp (category = "tool_poisoning").
 #
 # These rules do not scan raw source line-by-line like the code_sink rules
-# in default_rules.toml. Instead mcpaudit-core::extract pulls MCP tool
+# in default_rules.toml. Instead sentrymcp-core::extract pulls MCP tool
 # DESCRIPTION TEXT out of the source first (docstrings on @...tool()-
 # decorated functions, `description=`/`description:` string literals), and
 # these rules match against that extracted text. This is the "tool

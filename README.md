@@ -1,4 +1,4 @@
-# mcpaudit
+# sentrymcp
 
 A static + runtime security scanner for MCP (Model Context Protocol)
 servers. Between January and April 2026, security researchers disclosed
@@ -19,18 +19,18 @@ authentication at all.
 **Docker:**
 
 ```bash
-docker build -t mcpaudit .
-docker run --rm -v "$(pwd):/scan" mcpaudit scan /scan
+docker build -t sentrymcp .
+docker run --rm -v "$(pwd):/scan" sentrymcp scan /scan
 ```
 
-(PowerShell: `docker run --rm -v ${PWD}:/scan mcpaudit scan /scan`)
+(PowerShell: `docker run --rm -v ${PWD}:/scan sentrymcp scan /scan`)
 
 **From source:**
 
 ```bash
-git clone <this-repo> mcpaudit && cd mcpaudit
+git clone https://github.com/zaydmulani09/sentrymcp.git && cd sentrymcp
 cargo build --release
-./target/release/mcpaudit scan <path>
+./target/release/sentrymcp scan <path>
 ```
 
 Windows note: if the default rustc toolchain is `-gnu` and the build
@@ -42,7 +42,7 @@ fails with `dlltool.exe not found`, switch to MSVC once in the repo dir:
 Real output against the synthetic path-traversal example in `corpus/`:
 
 ```
-$ mcpaudit scan corpus/vulnerable-git-server
+$ sentrymcp scan corpus/vulnerable-git-server
 
 == Code Vulnerabilities ==
 
@@ -69,8 +69,8 @@ total: 2 findings
 | **Auth & permissions** | Missing auth on network transports, hardcoded credentials, credential leaks via logging, overprivileged scope | `api_key = "sk-live-..."` committed as a literal instead of read from the environment |
 | **Runtime proxy** | Tool-description "rug pulls" and unexpected outbound connections, observed live | A tool's `description` changes between the first and a later `tools/list` response in the same session |
 
-`mcpaudit scan <path>` covers the first three (static, source-only).
-`mcpaudit proxy -- <target cmd>` covers the fourth (runtime, sits between
+`sentrymcp scan <path>` covers the first three (static, source-only).
+`sentrymcp proxy -- <target cmd>` covers the fourth (runtime, sits between
 an MCP client and the real server over stdio, transparently relaying
 traffic while it watches).
 
@@ -78,13 +78,13 @@ traffic while it watches).
 
 One Cargo workspace, four crates:
 
-- `mcpaudit-core` — rule-matching engine, directory scanner, tool
+- `sentrymcp-core` — rule-matching engine, directory scanner, tool
   description extraction.
-- `mcpaudit-rules` — every detection rule as TOML (severity, CWE/OWASP
+- `sentrymcp-rules` — every detection rule as TOML (severity, CWE/OWASP
   reference, remediation) — no detection patterns are hardcoded in Rust.
-- `mcpaudit-proxy` — the runtime stdio relay, tools/list diffing, and the
+- `sentrymcp-proxy` — the runtime stdio relay, tools/list diffing, and the
   best-effort network watcher.
-- `mcpaudit-cli` — the single `mcpaudit` binary (`scan` and `proxy`
+- `sentrymcp-cli` — the single `sentrymcp` binary (`scan` and `proxy`
   subcommands).
 
 Deeper design notes and known limitations per mechanism live in each

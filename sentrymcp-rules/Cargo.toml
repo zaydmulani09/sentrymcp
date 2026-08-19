@@ -1,10 +1,10 @@
 [package]
-name = "mcpaudit-proxy"
+name = "sentrymcp-rules"
 version.workspace = true
 edition.workspace = true
 authors.workspace = true
 
 [dependencies]
-serde.workspace = true
-serde_json.workspace = true
+sentrymcp-core = { path = "../sentrymcp-core" }
+toml.workspace = true
 anyhow.workspace = true

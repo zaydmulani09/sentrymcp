@@ -8,7 +8,7 @@
 //! - **Unexpected outbound connections**: best-effort, via OS connection
 //!   tables for the target process (see `netwatch`), not a sandbox.
 //!
-//! The client launches `mcpaudit proxy -- <target command>` in place of
+//! The client launches `sentrymcp proxy -- <target command>` in place of
 //! the real server; this crate spawns the real target as a child process
 //! and relays stdin/stdout byte-for-byte in both directions while
 //! inspecting JSON-RPC traffic on the side.

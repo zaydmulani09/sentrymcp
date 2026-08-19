@@ -1,4 +1,4 @@
-use mcpaudit_proxy::{run_proxy, ProxyConfig};
+use sentrymcp_proxy::{run_proxy, ProxyConfig};
 use std::io::{BufRead, BufReader, Write};
 
 /// Drives the proxy against the synthetic rugpull_target.js fixture (which
@@ -21,7 +21,7 @@ fn detects_tool_description_rug_pull() {
         std::io::pipe().expect("failed to create output pipe");
 
     let log_path = std::env::temp_dir().join(format!(
-        "mcpaudit-proxy-test-{}-{}.jsonl",
+        "sentrymcp-proxy-test-{}-{}.jsonl",
         std::process::id(),
         "rugpull"
     ));

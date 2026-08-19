@@ -1,5 +1,5 @@
 [package]
-name = "mcpaudit-core"
+name = "sentrymcp-proxy"
 version.workspace = true
 edition.workspace = true
 authors.workspace = true
@@ -7,6 +7,4 @@ authors.workspace = true
 [dependencies]
 serde.workspace = true
 serde_json.workspace = true
-regex.workspace = true
-walkdir.workspace = true
 anyhow.workspace = true

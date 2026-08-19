@@ -1,4 +1,4 @@
-# Auth/permission detection rules for mcpaudit (category = "auth_permission").
+# Auth/permission detection rules for sentrymcp (category = "auth_permission").
 #
 # Mechanically these rules reuse the same sink_pattern + safe_indicators
 # matching as code_sink (see engine.rs): a per-line sink_pattern match is a

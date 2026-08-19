@@ -1,10 +1,10 @@
 use anyhow::{bail, Result};
 use clap::{Parser, Subcommand};
-use mcpaudit_core::{scan_directory, Category, Confidence, Finding, Severity};
+use sentrymcp_core::{scan_directory, Category, Confidence, Finding, Severity};
 use std::path::PathBuf;
 
 #[derive(Parser)]
-#[command(name = "mcpaudit", version, about = "Static security scanner for MCP server source trees")]
+#[command(name = "sentrymcp", version, about = "Static security scanner for MCP server source trees")]
 struct Cli {
     #[command(subcommand)]
     command: Command,
@@ -22,10 +22,10 @@ enum Command {
     },
     /// Run a stdio MCP proxy in front of a target server, watching live
     /// traffic for tool-description rug pulls and unexpected outbound
-    /// connections. Usage: mcpaudit proxy -- <target command> [args...]
+    /// connections. Usage: sentrymcp proxy -- <target command> [args...]
     Proxy {
         /// Where to write the JSON-lines event log. Defaults to
-        /// mcpaudit-proxy-<pid>.jsonl in the current directory.
+        /// sentrymcp-proxy-<pid>.jsonl in the current directory.
         #[arg(long)]
         log: Option<PathBuf>,
         /// Disable the best-effort outbound-connection watcher.
@@ -45,7 +45,7 @@ fn main() -> Result<()> {
             if !path.exists() {
                 bail!("path does not exist: {}", path.display());
             }
-            let ruleset = mcpaudit_rules::default_ruleset()?;
+            let ruleset = sentrymcp_rules::default_ruleset()?;
             let findings = scan_directory(&path, &ruleset)?;
 
             if json {
@@ -60,22 +60,22 @@ fn main() -> Result<()> {
             target,
         } => {
             let log_path = log.unwrap_or_else(|| {
-                PathBuf::from(format!("mcpaudit-proxy-{}.jsonl", std::process::id()))
+                PathBuf::from(format!("sentrymcp-proxy-{}.jsonl", std::process::id()))
             });
             eprintln!(
-                "mcpaudit proxy: target = {:?}, log = {}",
+                "sentrymcp proxy: target = {:?}, log = {}",
                 target,
                 log_path.display()
             );
-            let config = mcpaudit_proxy::ProxyConfig {
+            let config = sentrymcp_proxy::ProxyConfig {
                 target_cmd: target,
                 log_path: Some(log_path.clone()),
                 watch_network: !no_watch_network,
             };
             let summary =
-                mcpaudit_proxy::run_proxy(config, std::io::stdin(), std::io::stdout())?;
+                sentrymcp_proxy::run_proxy(config, std::io::stdin(), std::io::stdout())?;
 
-            eprintln!("\nmcpaudit proxy session summary:");
+            eprintln!("\nsentrymcp proxy session summary:");
             eprintln!(
                 "  {} tool definition(s) changed since first seen",
                 summary.tool_changes
@@ -99,11 +99,11 @@ fn print_json(findings: &[Finding]) -> Result<()> {
 
 fn print_human(findings: &[Finding], root: &std::path::Path) {
     if findings.is_empty() {
-        println!("mcpaudit: no findings in {}", root.display());
+        println!("sentrymcp: no findings in {}", root.display());
         return;
     }
 
-    println!("mcpaudit scan results for {}\n", root.display());
+    println!("sentrymcp scan results for {}\n", root.display());
 
     let code_findings: Vec<&Finding> = findings
         .iter()

@@ -1,4 +1,4 @@
-# Default code_sink detection rules for mcpaudit (category = "code_sink",
+# Default code_sink detection rules for sentrymcp (category = "code_sink",
 # the default when `category` is omitted).
 #
 # Each rule matches a "sink" line-level regex against source files of the
