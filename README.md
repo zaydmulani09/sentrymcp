@@ -5,7 +5,7 @@ servers. Between January and April 2026, security researchers disclosed
 40+ CVEs across MCP server implementations, and a 2026 Endor Labs scan of
 public MCP servers found 82% vulnerable to at least one OWASP MCP Top 10
 risk class, 67% exposing path-traversal or injection-shaped sinks, and
-34% with hardcoded or overprivileged credential handling — separate
+34% with hardcoded or overprivileged credential handling. Separate
 research put roughly 38-40% of scanned servers running with no
 authentication at all.
 
@@ -78,13 +78,13 @@ traffic while it watches).
 
 One Cargo workspace, four crates:
 
-- `sentrymcp-core` — rule-matching engine, directory scanner, tool
+- `sentrymcp-core`: rule-matching engine, directory scanner, tool
   description extraction.
-- `sentrymcp-rules` — every detection rule as TOML (severity, CWE/OWASP
-  reference, remediation) — no detection patterns are hardcoded in Rust.
-- `sentrymcp-proxy` — the runtime stdio relay, tools/list diffing, and the
+- `sentrymcp-rules`: every detection rule as TOML (severity, CWE/OWASP
+  reference, remediation); no detection patterns are hardcoded in Rust.
+- `sentrymcp-proxy`: the runtime stdio relay, tools/list diffing, and the
   best-effort network watcher.
-- `sentrymcp-cli` — the single `sentrymcp` binary (`scan` and `proxy`
+- `sentrymcp-cli`: the single `sentrymcp` binary (`scan` and `proxy`
   subcommands).
 
 Deeper design notes and known limitations per mechanism live in each
@@ -93,16 +93,16 @@ crate's doc comments (`engine.rs`, `extract.rs`, `netwatch.rs`).
 ## Limitations
 
 - Static scanning is single-pass regex over raw source, not an AST or
-  taint tracker — it misses vulnerabilities that flow through an
+  taint tracker, so it misses vulnerabilities that flow through an
   intermediate variable before reaching a sink.
 - Tool-description extraction is targeted pattern matching, not a real
-  parser — it won't follow values built from concatenation, f-strings, or
+  parser, so it won't follow values built from concatenation, f-strings, or
   named constants.
 - The runtime proxy's network watcher only has a working implementation
   on Windows (`netstat`-based); other platforms always report zero
   connections, a documented gap rather than a silent one.
 - Findings marked `heuristic` confidence (missing-auth, homoglyph,
-  overprivileged-scope) are review prompts, not confirmed verdicts —
+  overprivileged-scope) are review prompts, not confirmed verdicts;
   expect some false positives there by design.
 
 ## Contributing
@@ -112,4 +112,4 @@ vulnerable/patched pair to `corpus/` for anything new.
 
 ## License
 
-MIT — see [LICENSE](LICENSE).
+MIT, see [LICENSE](LICENSE).
